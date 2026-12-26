@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Clay roller maker</title>
+<meta name="claude:search" content="A tool that turns a colour or black and white image into a 3D printable texture roller for clay. Crop the image, smooth its edges, slope the relief walls and watch the finished roller and its clay imprint update live, then download STL or 3MF. Cobalt blue stage with a white roller and a terracotta clay strip. Also: pottery stamp, embossing rolling pin or pattern cylinder generator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11162a);--ink:light-dark(#141a33,#eef0fa);--soft:light-dark(#5a6078,#a9b0cc);--line:light-dark(#d5d8e4,#333b5c);--blue:#2443a6;--link:light-dark(#2443a6,#9db2ff);--go:#ffcf33}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:380px minmax(0,1fr)}
+form{overflow-y:auto;padding:22px 20px 32px;height:100%}
+h1{font-size:32px;line-height:1.05;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:18px;margin:28px 0 8px}
+p{margin:0 0 12px;color:var(--soft);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,.file{font-family:inherit;font-weight:600;font-size:15px;line-height:1;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button:hover,.file:hover{border-color:var(--link)}
+.file{background:var(--blue);color:#fff;border-color:var(--blue);flex:1}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+:focus-visible,.file:focus-within{outline:3px solid var(--go);outline-offset:2px}
+.starters button{flex:1;padding:0 8px}
+#crop{width:100%;display:block;margin:12px 0 8px;border-radius:6px;touch-action:none;cursor:move;background:#fff}
+label.r{display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;column-gap:12px;padding:5px 0}
+label.r span{grid-column:1}label.r small{color:var(--soft);font-size:13px}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--link);grid-column:1}
+input[type=number]{grid-column:2;grid-row:1/3;width:84px;height:44px;font:inherit;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label.s{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px}
+select{font:inherit;height:44px;max-width:62%;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label.c{display:flex;gap:10px;align-items:center;min-height:44px}input[type=checkbox]{margin:0;width:20px;height:20px;accent-color:var(--link)}
+main{background:var(--blue);color:#fff;display:grid;grid-template-rows:minmax(0,1fr) auto auto;height:100%;overflow:hidden}
+#view{position:relative;min-height:0}#view canvas{position:absolute;inset:0;display:block;touch-action:none}
+#warn{position:absolute;left:16px;right:16px;top:14px;margin:0;color:#fff;font-weight:600;pointer-events:none;white-space:pre-line}
+figure{margin:0;padding:0 20px 14px}figcaption{font-size:15px;padding-bottom:6px}
+#clay{display:block;margin:auto;max-width:100%;max-height:27vh;border-radius:3px}
+footer{background:#182f7a;padding:12px 20px;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
+#info{flex:1 1 240px;font-size:15px;font-variant-numeric:tabular-nums}
+footer button{background:var(--go);border-color:var(--go);color:#141a33;padding:0 20px}footer button+button{background:none;color:#fff;border-color:#fff}
+button:disabled{opacity:.5;cursor:wait}
+[hidden]{display:none!important}
+body.drop main{outline:6px dashed var(--go);outline-offset:-14px}
+@media(max-width:680px){html,body{height:auto}body{display:flex;flex-direction:column}main{order:-1;position:sticky;top:0;height:56vh;z-index:1}form{height:auto;overflow:visible;padding-inline:16px}#clay{max-height:13vh}figure{padding:0 16px 8px}footer{padding:8px 16px;gap:6px 10px}#info{font-size:13px;flex-basis:100%}}
+</style></head><body>
+<form id="form" autocomplete="off">
+<h1>Clay roller maker</h1>
+<p>Turn any image into a printable texture roller. The preview is the exact mesh you download.</p>
+<div class="row"><label class="file">Open image<input type="file" id="file" accept="image/*,.svg"></label><button type="button" id="turn">Rotate 90°</button></div>
+<canvas id="crop" tabindex="0" role="img" aria-label="Source image with crop box. Drag the box or its corners; arrow keys move it, plus and minus resize it."></canvas>
+<label class="c"><input type="checkbox" id="lock">Keep image proportions</label>
+<p>Starter patterns</p><div class="row starters" id="starters"></div>
+<div id="controls"></div>
+<h2>Start over</h2><button type="button" id="reset">Reset all settings</button>
+</form>
+<main>
+<div id="view"><p id="warn" role="status">Building roller…</p></div>
+<figure><figcaption>Clay after two turns</figcaption><canvas id="clay" role="img" aria-label="Simulated clay imprint"></canvas></figure>
+<footer><div id="info"></div><button type="button" id="mf">Download 3MF</button><button type="button" id="stl">Download STL</button></footer>
+</main>
+<script>/*INLINE THREE*/</script>
+<script id="fflate-src">/*INLINE FFLATE*/</script>
+<script id="manifold-src" type="text/plain">/*INLINE MANIFOLD*/</script>
+<script id="manifold-wasm" type="text/plain">/*INLINE WASM*/</script>
+<script id="core-src">
+/*INLINE CORE*/
+/*INLINE HANDLE*/
+</script>
+<script>
+/*INLINE APP*/
+</script>
+</body></html>
