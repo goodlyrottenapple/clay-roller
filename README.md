@@ -13,4 +13,4 @@ Or open `index.html` in a browser. It is one offline file: images never leave yo
 
 Uses three.js (MIT) for the 3D view, fflate (MIT) for 3MF compression and manifold-3d (Apache-2.0, WebAssembly) for the handle shapes.
 
-Licence texts for the bundled libraries are in `THIRD-PARTY-LICENSES.txt`.
+MIT licensed, see `LICENSE`. Licence texts for the bundled libraries are in `THIRD-PARTY-LICENSES.txt`.
