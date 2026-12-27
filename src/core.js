@@ -16,7 +16,7 @@ function dims(p) {
   const R = p.diameter / 2, low = R - p.depth;
   const turn = TAU * R;                       // clay covered by one revolution
   const band = Math.max(1, p.length - 2 * p.border);
-  const hole = p.core !== 'handles' ? Math.min(p.bore / 2, low - 1.2) : 0;
+  const hole = Math.min(p.bore / 2, low - 1.2);
   const run = p.depth * Math.tan(p.draft * Math.PI / 180);      // wall footprint
   const blendU = p.seam === 'blend' ? p.blend / 100 : 0;
   const blendV = p.rows > 1 ? blendU : 0;
@@ -277,11 +277,8 @@ function build(p, pyr) {
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) cellTris(i, j, nu, emit);
 
   // Everything that is not pattern is a revolved outline running from the bottom rim to the top rim.
-  const rim = [];                                   // [radius, z]
-  if (D.hole > 0) {
-    const ch = Math.min(0.6, (D.low - D.hole) / 3);
-    rim.push([D.hole + ch, 0], [D.hole, ch], [D.hole, p.length - ch], [D.hole + ch, p.length]);
-  }
+  const ch = Math.min(0.6, (D.low - D.hole) / 3);
+  const rim = [[D.hole + ch, 0], [D.hole, ch], [D.hole, p.length - ch], [D.hole + ch, p.length]];   // [radius, z]
   const ringOf = (r, z) => { const s = pos.n / 3; for (let i = 0; i < nu; i++) pos.push3(r * cos[i], r * sin[i], z); return s; };
   const strip = (s, e) => { for (let i = 0; i < nu; i++) { const n = (i + 1) % nu; tri(s + i, e + i, e + n); tri(s + i, e + n, s + n); } };
   // Flat ring joining the patterned edge to a circle, using every point the pattern cut on that edge.
@@ -299,20 +296,9 @@ function build(p, pyr) {
       T(ring + i, b, ring + n);
     }
   };
-  if (rim.length) {
-    const rings = rim.map(([r, z]) => ringOf(r, z));
-    cap(0, rings[0], false); cap(nv, rings[3], true);
-    for (let k = 0; k < 3; k++) strip(rings[k], rings[k + 1]);
-  } else for (const isTop of [false, true]) {
-    // Handles: 45 degree shoulders so the roller prints standing up without support.
-    const z0 = isTop ? p.length : 0, s = isTop ? 1 : -1, r0 = D.low - 0.4, rh = Math.min(p.handle / 2, r0 - 0.5);
-    const sh = r0 - rh, end = sh + p.handleLength, ch = Math.min(1.5, rh / 3);
-    const prof = [[r0, 0], [rh, sh], [rh, end - ch], [rh - ch, end]].map(([r, z]) => ringOf(r, z0 + s * z));
-    cap(isTop ? nv : 0, prof[0], isTop);
-    for (let k = 0; k < 3; k++) isTop ? strip(prof[k + 1], prof[k]) : strip(prof[k], prof[k + 1]);
-    const c = pos.n / 3; pos.push3(0, 0, z0 + s * end);
-    for (let i = 0; i < nu; i++) { const n = (i + 1) % nu; isTop ? tri(c, prof[3] + i, prof[3] + n) : tri(c, prof[3] + n, prof[3] + i); }
-  }
+  const rings = rim.map(([r, z]) => ringOf(r, z));
+  cap(0, rings[0], false); cap(nv, rings[3], true);
+  for (let k = 0; k < 3; k++) strip(rings[k], rings[k + 1]);
 
   const P = pos.done(), I = idx.done();
   let vol = 0;
@@ -342,18 +328,27 @@ function imprint(m, p) {
   return out;
 }
 
-function toSTL(m) {
-  const n = m.idx.length / 3, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf), P = m.pos, I = m.idx;
-  dv.setUint32(80, n, true);
-  for (let t = 0, o = 84; t < n; t++, o += 50) {
-    const a = I[3 * t] * 3, b = I[3 * t + 1] * 3, c = I[3 * t + 2] * 3;
-    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
-    dv.setFloat32(o, x / l, true); dv.setFloat32(o + 4, y / l, true); dv.setFloat32(o + 8, z / l, true);
-    let q = o + 12;
-    for (const k of [a, b, c]) for (let e = 0; e < 3; e++, q += 4) dv.setFloat32(q, P[k + e], true);
-  }
-  return new Uint8Array(buf);
+// Print settings saved with each part. They override the slicer's profile for that part only, so the
+// printer, filament, speeds and temperatures stay as the person has them.
+// 0.08 mm is the finest layer a 0.4 mm nozzle is normally run at. Enough walls make the clips solid, which is what lets them flex without splitting.
+const PRINT = {
+  roller: { layer: 0.08, walls: 3, infill: 15, brim: 0 },
+  handle: { layer: 0.2, walls: 5, infill: 25, brim: 0 },
+  axle: { layer: 0.2, walls: 5, infill: 25, brim: 4 },            // long and narrow on the bed
+};
+/** The same settings under each slicer family's own names. */
+const slicerKeys = {
+  orca: s => ({ layer_height: s.layer, wall_loops: s.walls, sparse_infill_density: s.infill + '%', sparse_infill_pattern: 'gyroid', enable_support: 0, ...(s.brim ? { brim_type: 'outer_only', brim_width: s.brim } : {}) }),
+  prusa: s => ({ layer_height: s.layer, perimeters: s.walls, fill_density: s.infill + '%', fill_pattern: 'gyroid', support_material: 0, ...(s.brim ? { brim_type: 'outer_only', brim_width: s.brim } : {}) }),
+};
+/** Bambu Studio and OrcaSlicer read the first of these files, PrusaSlicer the second. Others ignore both. */
+function settingsFiles(parts) {
+  const meta = (o, type = '') => Object.entries(o).map(([k, v]) => `<metadata ${type}key="${k}" value="${v}"/>`).join('');
+  const file = one => '<?xml version="1.0" encoding="UTF-8"?>\n<config>' + parts.map(one).join('') + '</config>';
+  return {
+    'Metadata/model_settings.config': file(({ name }, n) => `<object id="${n + 1}">${meta({ name, ...slicerKeys.orca(PRINT[name]) })}<part id="${n + 1}" subtype="normal_part">${meta({ name })}</part></object>`),
+    'Metadata/Slic3r_PE_model.config': file(({ name, idx }, n) => `<object id="${n + 1}" instances_count="1">${meta({ name, ...slicerKeys.prusa(PRINT[name]) }, 'type="object" ')}<volume firstid="0" lastid="${idx.length / 3 - 1}">${meta({ name, volume_type: 'ModelPart' }, 'type="volume" ')}</volume></object>`),
+  };
 }
 
 /** 3MF is a zip of XML parts. `fflate` is passed in. Streams the big part to keep memory down. */
@@ -366,7 +361,7 @@ function to3MF(parts, fflate) {
     file.push(new Uint8Array(0), true);
   };
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-  add('[Content_Types].xml', [xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>']);
+  add('[Content_Types].xml', [xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/></Types>']);
   add('_rels/.rels', [xml + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>']);
   function* model() {
     yield xml + '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>';
@@ -381,6 +376,7 @@ function to3MF(parts, fflate) {
     yield '</resources><build>' + parts.map(({ at }, n) => `<item objectid="${n + 1}" transform="1 0 0 0 1 0 0 0 1 ${at.map(N).join(' ')}"/>`).join('') + '</build></model>';
   }
   add('3D/3dmodel.model', model());
+  for (const [name, text] of Object.entries(settingsFiles(parts))) add(name, [text]);
   zip.end();
   const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
   let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }

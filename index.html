@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Clay roller maker</title>
-<meta name="claude:search" content="A tool that turns a colour or black and white image into a 3D printable texture roller for clay. Crop the image, smooth its edges, slope the relief walls and watch the finished roller and its clay imprint update live, then download STL or 3MF. Cobalt blue stage with a white roller and a terracotta clay strip. Also: pottery stamp, embossing rolling pin or pattern cylinder generator.">
+<meta name="claude:search" content="A tool that turns a colour or black and white image into a 3D printable texture roller for clay. Crop the image, smooth its edges, slope the relief walls and watch the finished roller and its clay imprint update live, then download it as 3MF. Cobalt blue stage with a white roller and a terracotta clay strip. Also: pottery stamp, embossing rolling pin or pattern cylinder generator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#11162a);--ink:light-dark(#141a33,#eef0fa);--soft:light-dark(#5a6078,#a9b0cc);--line:light-dark(#d5d8e4,#333b5c);--blue:#2443a6;--link:light-dark(#2443a6,#9db2ff);--go:#ffcf33}
@@ -35,26 +35,27 @@ figure{margin:0;padding:0 20px 14px}figcaption{font-size:15px;padding-bottom:6px
 #clay{display:block;margin:auto;max-width:100%;max-height:27vh;border-radius:3px}
 footer{background:#182f7a;padding:12px 20px;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
 #info{flex:1 1 240px;font-size:15px;font-variant-numeric:tabular-nums}
-footer button{background:var(--go);border-color:var(--go);color:#141a33;padding:0 20px}footer button+button{background:none;color:#fff;border-color:#fff}
+footer button{background:var(--go);border-color:var(--go);color:#141a33;padding:0 20px}
 button:disabled{opacity:.5;cursor:wait}
 [hidden]{display:none!important}
 body.drop main{outline:6px dashed var(--go);outline-offset:-14px}
-@media(max-width:680px){html,body{height:auto}body{display:flex;flex-direction:column}main{order:-1;position:sticky;top:0;height:56vh;z-index:1}form{height:auto;overflow:visible;padding-inline:16px}#clay{max-height:13vh}figure{padding:0 16px 8px}footer{padding:8px 16px;gap:6px 10px}#info{font-size:13px;flex-basis:100%}}
+@media(max-width:680px){html,body{height:auto}body{display:flex;flex-direction:column}main{order:-1;position:sticky;top:0;height:56vh;z-index:1}form{height:auto;overflow:visible;padding-inline:16px}#clay{max-height:13vh}figure{padding:0 16px 8px}footer{padding:8px 16px;gap:6px 10px}#info{font-size:13px;flex-basis:100%}footer button{padding:0 12px;flex:1 0 auto}}
 </style></head><body>
 <form id="form" autocomplete="off">
 <h1>Clay roller maker</h1>
-<p>Turn any image into a printable texture roller. The preview is the exact mesh you download.</p>
+<p>Turn any image into a printable texture roller with a clip-on handle. The preview is the exact mesh you download.</p>
 <div class="row"><label class="file">Open image<input type="file" id="file" accept="image/*,.svg"></label><button type="button" id="turn">Rotate 90°</button></div>
 <canvas id="crop" tabindex="0" role="img" aria-label="Source image with crop box. Drag the box or its corners; arrow keys move it, plus and minus resize it."></canvas>
 <label class="c"><input type="checkbox" id="lock">Keep image proportions</label>
 <p>Starter patterns</p><div class="row starters" id="starters"></div>
 <div id="controls"></div>
+<h2>Printing</h2><p id="print"></p>
 <h2>Start over</h2><button type="button" id="reset">Reset all settings</button>
 </form>
 <main>
 <div id="view"><p id="warn" role="status">Building roller…</p></div>
 <figure><figcaption>Clay after two turns</figcaption><canvas id="clay" role="img" aria-label="Simulated clay imprint"></canvas></figure>
-<footer><div id="info"></div><button type="button" id="mf">Download 3MF</button><button type="button" id="stl">Download STL</button></footer>
+<footer><div id="info"></div><button type="button" id="roller3mf">Roller 3MF</button><button type="button" id="handle3mf">Handle 3MF</button></footer>
 </main>
 <script>var THREE=(()=>{var sa=Object.defineProperty;var Tc=Object.getOwnPropertyDescriptor;var Ac=Object.getOwnPropertyNames;var wc=Object.prototype.hasOwnProperty;var Cc=(i,t)=>{for(var e in t)sa(i,e,{get:t[e],enumerable:!0})},Rc=(i,t,e,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let s of Ac(t))!wc.call(i,s)&&s!==e&&sa(i,s,{get:()=>t[s],enumerable:!(n=Tc(t,s))||n.enumerable});return i};var Ic=i=>Rc(sa({},"__esModule",{value:!0}),i);var fm={};Cc(fm,{BufferAttribute:()=>be,BufferGeometry:()=>tn,DirectionalLight:()=>as,Group:()=>dn,HemisphereLight:()=>ss,Mesh:()=>Ae,MeshStandardMaterial:()=>es,OrbitControls:()=>ea,PerspectiveCamera:()=>xe,Scene:()=>Ki,Sphere:()=>Cn,Vector3:()=>N,WebGLRenderer:()=>jr});/**
  * @license
@@ -3940,7 +3941,7 @@ function dims(p) {
   const R = p.diameter / 2, low = R - p.depth;
   const turn = TAU * R;                       // clay covered by one revolution
   const band = Math.max(1, p.length - 2 * p.border);
-  const hole = p.core !== 'handles' ? Math.min(p.bore / 2, low - 1.2) : 0;
+  const hole = Math.min(p.bore / 2, low - 1.2);
   const run = p.depth * Math.tan(p.draft * Math.PI / 180);      // wall footprint
   const blendU = p.seam === 'blend' ? p.blend / 100 : 0;
   const blendV = p.rows > 1 ? blendU : 0;
@@ -4201,11 +4202,8 @@ function build(p, pyr) {
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) cellTris(i, j, nu, emit);
 
   // Everything that is not pattern is a revolved outline running from the bottom rim to the top rim.
-  const rim = [];                                   // [radius, z]
-  if (D.hole > 0) {
-    const ch = Math.min(0.6, (D.low - D.hole) / 3);
-    rim.push([D.hole + ch, 0], [D.hole, ch], [D.hole, p.length - ch], [D.hole + ch, p.length]);
-  }
+  const ch = Math.min(0.6, (D.low - D.hole) / 3);
+  const rim = [[D.hole + ch, 0], [D.hole, ch], [D.hole, p.length - ch], [D.hole + ch, p.length]];   // [radius, z]
   const ringOf = (r, z) => { const s = pos.n / 3; for (let i = 0; i < nu; i++) pos.push3(r * cos[i], r * sin[i], z); return s; };
   const strip = (s, e) => { for (let i = 0; i < nu; i++) { const n = (i + 1) % nu; tri(s + i, e + i, e + n); tri(s + i, e + n, s + n); } };
   // Flat ring joining the patterned edge to a circle, using every point the pattern cut on that edge.
@@ -4223,20 +4221,9 @@ function build(p, pyr) {
       T(ring + i, b, ring + n);
     }
   };
-  if (rim.length) {
-    const rings = rim.map(([r, z]) => ringOf(r, z));
-    cap(0, rings[0], false); cap(nv, rings[3], true);
-    for (let k = 0; k < 3; k++) strip(rings[k], rings[k + 1]);
-  } else for (const isTop of [false, true]) {
-    // Handles: 45 degree shoulders so the roller prints standing up without support.
-    const z0 = isTop ? p.length : 0, s = isTop ? 1 : -1, r0 = D.low - 0.4, rh = Math.min(p.handle / 2, r0 - 0.5);
-    const sh = r0 - rh, end = sh + p.handleLength, ch = Math.min(1.5, rh / 3);
-    const prof = [[r0, 0], [rh, sh], [rh, end - ch], [rh - ch, end]].map(([r, z]) => ringOf(r, z0 + s * z));
-    cap(isTop ? nv : 0, prof[0], isTop);
-    for (let k = 0; k < 3; k++) isTop ? strip(prof[k + 1], prof[k]) : strip(prof[k], prof[k + 1]);
-    const c = pos.n / 3; pos.push3(0, 0, z0 + s * end);
-    for (let i = 0; i < nu; i++) { const n = (i + 1) % nu; isTop ? tri(c, prof[3] + i, prof[3] + n) : tri(c, prof[3] + n, prof[3] + i); }
-  }
+  const rings = rim.map(([r, z]) => ringOf(r, z));
+  cap(0, rings[0], false); cap(nv, rings[3], true);
+  for (let k = 0; k < 3; k++) strip(rings[k], rings[k + 1]);
 
   const P = pos.done(), I = idx.done();
   let vol = 0;
@@ -4266,18 +4253,27 @@ function imprint(m, p) {
   return out;
 }
 
-function toSTL(m) {
-  const n = m.idx.length / 3, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf), P = m.pos, I = m.idx;
-  dv.setUint32(80, n, true);
-  for (let t = 0, o = 84; t < n; t++, o += 50) {
-    const a = I[3 * t] * 3, b = I[3 * t + 1] * 3, c = I[3 * t + 2] * 3;
-    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
-    dv.setFloat32(o, x / l, true); dv.setFloat32(o + 4, y / l, true); dv.setFloat32(o + 8, z / l, true);
-    let q = o + 12;
-    for (const k of [a, b, c]) for (let e = 0; e < 3; e++, q += 4) dv.setFloat32(q, P[k + e], true);
-  }
-  return new Uint8Array(buf);
+// Print settings saved with each part. They override the slicer's profile for that part only, so the
+// printer, filament, speeds and temperatures stay as the person has them.
+// 0.08 mm is the finest layer a 0.4 mm nozzle is normally run at. Enough walls make the clips solid, which is what lets them flex without splitting.
+const PRINT = {
+  roller: { layer: 0.08, walls: 3, infill: 15, brim: 0 },
+  handle: { layer: 0.2, walls: 5, infill: 25, brim: 0 },
+  axle: { layer: 0.2, walls: 5, infill: 25, brim: 4 },            // long and narrow on the bed
+};
+/** The same settings under each slicer family's own names. */
+const slicerKeys = {
+  orca: s => ({ layer_height: s.layer, wall_loops: s.walls, sparse_infill_density: s.infill + '%', sparse_infill_pattern: 'gyroid', enable_support: 0, ...(s.brim ? { brim_type: 'outer_only', brim_width: s.brim } : {}) }),
+  prusa: s => ({ layer_height: s.layer, perimeters: s.walls, fill_density: s.infill + '%', fill_pattern: 'gyroid', support_material: 0, ...(s.brim ? { brim_type: 'outer_only', brim_width: s.brim } : {}) }),
+};
+/** Bambu Studio and OrcaSlicer read the first of these files, PrusaSlicer the second. Others ignore both. */
+function settingsFiles(parts) {
+  const meta = (o, type = '') => Object.entries(o).map(([k, v]) => `<metadata ${type}key="${k}" value="${v}"/>`).join('');
+  const file = one => '<?xml version="1.0" encoding="UTF-8"?>\n<config>' + parts.map(one).join('') + '</config>';
+  return {
+    'Metadata/model_settings.config': file(({ name }, n) => `<object id="${n + 1}">${meta({ name, ...slicerKeys.orca(PRINT[name]) })}<part id="${n + 1}" subtype="normal_part">${meta({ name })}</part></object>`),
+    'Metadata/Slic3r_PE_model.config': file(({ name, idx }, n) => `<object id="${n + 1}" instances_count="1">${meta({ name, ...slicerKeys.prusa(PRINT[name]) }, 'type="object" ')}<volume firstid="0" lastid="${idx.length / 3 - 1}">${meta({ name, volume_type: 'ModelPart' }, 'type="volume" ')}</volume></object>`),
+  };
 }
 
 /** 3MF is a zip of XML parts. `fflate` is passed in. Streams the big part to keep memory down. */
@@ -4290,7 +4286,7 @@ function to3MF(parts, fflate) {
     file.push(new Uint8Array(0), true);
   };
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-  add('[Content_Types].xml', [xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>']);
+  add('[Content_Types].xml', [xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/></Types>']);
   add('_rels/.rels', [xml + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>']);
   function* model() {
     yield xml + '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>';
@@ -4305,6 +4301,7 @@ function to3MF(parts, fflate) {
     yield '</resources><build>' + parts.map(({ at }, n) => `<item objectid="${n + 1}" transform="1 0 0 0 1 0 0 0 1 ${at.map(N).join(' ')}"/>`).join('') + '</build></model>';
   }
   add('3D/3dmodel.model', model());
+  for (const [name, text] of Object.entries(settingsFiles(parts))) add(name, [text]);
   zip.end();
   const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
   let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
@@ -4415,7 +4412,7 @@ function buildHandle(M, p, D) {
 /** Parts to save, each moved to its printing position: roller upright, handle flat, axle on its flat side. */
 function printParts(p, m, what) {
   const H = m.handle, parts = [];
-  if (!H || what !== 'handle') parts.push({ name: 'roller', pos: m.pos, idx: m.idx, at: [0, 0, p.core === 'handles' ? -lowest(m.pos) : 0] });
+  if (!H || what !== 'handle') parts.push({ name: 'roller', pos: m.pos, idx: m.idx, at: [0, 0, 0] });
   if (H && what !== 'roller') {
     const s = H.sizes, A = new Float32Array(H.axle.pos.length), F = H.frame.pos;
     for (let k = 0; k < A.length; k += 3) { A[k] = H.axle.pos[k]; A[k + 1] = -H.axle.pos[k + 2]; A[k + 2] = H.axle.pos[k + 1] + s.flat; }   // lay it on the flat
@@ -4424,14 +4421,13 @@ function printParts(p, m, what) {
   }
   return parts;
 }
-function lowest(P) { let z = Infinity; for (let k = 2; k < P.length; k += 3) z = Math.min(z, P[k]); return z; }
 
 </script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const KEY = 'clay-roller-1';
-const defaults = { convert: 'bright', showBW: true, diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, around: 3, rows: 2, core: 'bore', bore: 10, handle: 16, handleLength: 35, detail: 0.2, lock: false, gripLength: 100, clear: 0.4, parts: 'all' };
+const defaults = { convert: 'bright', showBW: true, diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, around: 3, rows: 2, bore: 15, detail: 0.2, lock: false, gripLength: 100, clear: 0.4 };
 
 // [key, label, min, max, step, note, show-if]
 const groups = [
@@ -4454,17 +4450,14 @@ const groups = [
     ['seam', 'Joins', { none: 'As is (tileable image)', blend: 'Blend edges', mirror: 'Mirror repeats' }],
     ['blend', 'Blend width (%)', 2, 40, 1, '', p => p.seam === 'blend']]],
   ['Roller', [
-    ['diameter', 'Overall diameter (mm)', 12, 120, 1, 'Measured over the raised pattern'],
-    ['length', 'Length (mm)', 10, 250, 1, ''],
+    ['diameter', 'Overall diameter (mm)', 25, 120, 1, 'Measured over the raised pattern'],
+    ['length', 'Length (mm)', 15, 250, 1, ''],
     ['border', 'Plain border at each end (mm)', 0, 20, 0.5, ''],
-    ['core', 'Core', { bore: 'Hole through', frame: 'Clip-on handle', handles: 'Solid with handles' }],
-    ['bore', 'Hole diameter (mm)', 2, 100, 0.5, '', p => p.core !== 'handles'],
-    ['gripLength', 'Grip length (mm)', 50, 160, 5, '', p => p.core === 'frame'],
-    ['clear', 'Fit clearance (mm per side)', 0.15, 0.8, 0.05, 'Raise if parts are tight on your printer', p => p.core === 'frame'],
-    ['parts', 'Download', { all: 'Roller, handle and axle', roller: 'Roller only', handle: 'Handle and axle only' }, , , , p => p.core === 'frame'],
-    ['handle', 'Handle diameter (mm)', 6, 60, 1, '', p => p.core === 'handles'],
-    ['handleLength', 'Handle length (mm)', 5, 100, 1, '', p => p.core === 'handles'],
     ['detail', 'Mesh detail (mm)', 0.1, 0.4, 0.05, 'Smaller is finer, with bigger files']]],
+  ['Handle', [
+    ['bore', 'Axle hole (mm)', 8, 24, 0.5, 'The axle is sized to match'],
+    ['gripLength', 'Grip length (mm)', 50, 160, 5, ''],
+    ['clear', 'Fit clearance (mm per side)', 0.15, 0.8, 0.05, 'Raise if parts are tight on your printer']]],
 ];
 const all = groups.flatMap(g => g[1]), num = all.filter(c => typeof c[2] === 'number'), pick = all.filter(c => c[2] && typeof c[2] === 'object');
 
@@ -4481,6 +4474,10 @@ $('controls').innerHTML = groups.map(([title, cs]) => `<h2>${title}</h2>` + cs.m
   : a ? `<label class="s" data-k="${k}">${label}<select id="${k}">${Object.entries(a).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`
   : `<label class="c" data-k="${k}"><input type="checkbox" id="${k}">${label}</label>`).join('')).join('');
 
+$('print').textContent = 'Each 3MF opens on its own plate and carries print settings that go on top of your own printer and filament profile. ' +
+  Object.entries(PRINT).map(([k, s]) => `${k[0].toUpperCase() + k.slice(1)}: ${s.layer} mm layers, ${s.walls} walls, ${s.infill}% infill${s.brim ? `, ${s.brim} mm brim` : ''}.`).join(' ') +
+  ' Made for a 0.4 mm nozzle, no supports needed. Works in Bambu Studio, OrcaSlicer and PrusaSlicer.';
+
 function show() {
   for (const [k] of num) { $(k).value = S[k]; if (document.activeElement !== $(k + '-n')) $(k + '-n').value = S[k]; }
   for (const [k] of pick) $(k).value = S[k];
@@ -4493,7 +4490,6 @@ function set(k, v) {
   changed();
 }
 function changed() {
-  if (S.core === 'frame') S.bore = clamp(S.bore, 8, 24);
   fitCrop(); show(); drawCrop(); request();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
 }
@@ -4502,7 +4498,7 @@ for (const [k, , lo, hi] of num) {
   $(k + '-n').oninput = e => { const v = e.target.valueAsNumber; if (v >= lo && v <= hi) set(k, ['around', 'rows'].includes(k) ? Math.round(v) : v); };
   $(k + '-n').onchange = e => { const v = e.target.valueAsNumber; if (!isNaN(v)) set(k, ['around', 'rows'].includes(k) ? Math.round(Math.min(hi, Math.max(lo, v))) : Math.min(hi, Math.max(lo, v))); e.target.value = S[k]; };
 }
-for (const [k] of pick) $(k).onchange = e => { S[k] = e.target.value; if (k === 'convert') convert(); if (k === 'core' && S.core === 'frame') { S.bore = clamp(Math.floor(S.diameter - 2 * S.depth - 9), 8, 15); framed = 0; } changed(); };
+for (const [k] of pick) $(k).onchange = e => { S[k] = e.target.value; if (k === 'convert') convert(); changed(); };
 for (const k of ['mirror', 'lock', 'showBW']) $(k).onchange = e => set(k, e.target.checked);
 $('form').onsubmit = e => e.preventDefault();
 $('reset').onclick = () => { S = { ...defaults, lock: S.lock }; convert(true); changed(); };
@@ -4654,18 +4650,16 @@ const code = $('fflate-src').textContent + '\n' + $('core-src').textContent + '\
 let pyr, last = '', mesh, wasm, solid, handle, handleKey = '';
 const make = async p => {
   const k = JSON.stringify(p); if (k === last) return mesh;
-  mesh = build(p, pyr); mesh.handle = null;
-  if (p.core === 'frame') {
-    const D = dims(p), hk = [p.diameter, p.depth, p.length, p.bore, p.gripLength, p.clear].join();
-    if (hk !== handleKey) {
-      solid ||= await MANIFOLD.default({ wasmBinary: wasm, locateFile: f => f }).then(w => (w.setup(), w));
-      handle = buildHandle(solid, p, D); handleKey = hk;
-    }
-    mesh.handle = handle;
-    const s = handle.sizes;
-    if (s.nose > D.low - 0.5) mesh.warnings.push('The handle tips would touch the clay. Use a roller of at least ' + Math.ceil(2 * (s.nose + 0.5 + p.depth)) + ' mm, or a smaller hole.');
-    if (p.bore / 2 > D.hole + 1e-6) mesh.warnings.push('The hole was reduced to leave a 1.2 mm wall.');
+  mesh = build(p, pyr);
+  const D = dims(p), hk = [p.diameter, p.depth, p.length, p.bore, p.gripLength, p.clear].join();
+  if (hk !== handleKey) {
+    solid ||= await MANIFOLD.default({ wasmBinary: wasm, locateFile: f => f }).then(w => (w.setup(), w));
+    handle = buildHandle(solid, p, D); handleKey = hk;
   }
+  mesh.handle = handle;
+  const s = handle.sizes;
+  if (s.nose > D.low - 0.5) mesh.warnings.push('The handle tips would touch the clay. Use a roller of at least ' + Math.ceil(2 * (s.nose + 0.5 + p.depth)) + ' mm, or a smaller hole.');
+  if (p.bore / 2 > D.hole + 1e-6) mesh.warnings.push('The hole was reduced to leave a 1.2 mm wall.');
   last = k; return mesh;
 };
 const handleMessage = async q => {
@@ -4677,11 +4671,8 @@ const handleMessage = async q => {
       const clay = imprint(m, q.p), { pos, idx, nu, nv, warnings, volume, handle } = m;
       postMessage({ type: 'mesh', pos, idx, nu, nv, warnings, volume, handle, clay, ms: performance.now() - t, p: q.p }, [clay.buffer]);
     } else {
-      const parts = printParts(q.p, m, q.what); let out, kind = q.kind;
-      if (kind === '3mf') out = to3MF(parts, fflate);
-      else if (parts.length === 1) out = toSTL(parts[0]);
-      else { kind = 'zip'; out = fflate.zipSync(Object.fromEntries(parts.map(x => [x.name + '.stl', toSTL(x)])), { level: 4 }); }   // one STL per part
-      postMessage({ type: 'file', kind, out }, [out.buffer]);
+      const out = to3MF(printParts(q.p, m, q.what), fflate);
+      postMessage({ type: 'file', what: q.what, out }, [out.buffer]);
     }
   } catch (e) { last = ''; postMessage({ type: 'error', message: String(e && e.message || e) }); }
 };
@@ -4689,7 +4680,7 @@ let queue = Promise.resolve(); onmessage = e => { queue = queue.then(() => handl
 const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
 { const w = Uint8Array.from(atob($('manifold-wasm').textContent), c => c.charCodeAt(0)); worker.postMessage({ type: 'wasm', wasm: w }, [w.buffer]); }
 let busy = false, dirty = false;
-const params = () => { const { parts, showBW, convert, lock, ...p } = S; return { ...p, crop: { ...crop } }; };
+const params = () => { const { showBW, convert, lock, ...p } = S; return { ...p, crop: { ...crop } }; };
 function request() { if (!src) return; if (busy) { dirty = true; return; } busy = true; dirty = false; worker.postMessage({ type: 'build', p: params() }); }
 worker.onmessage = ({ data: m }) => {
   if (m.type === 'mesh') { busy = false; paint(m); if (dirty) request(); }
@@ -4699,13 +4690,16 @@ worker.onmessage = ({ data: m }) => {
 worker.onerror = e => { busy = false; $('warn').textContent = 'Could not start the mesh builder: ' + e.message; };
 
 // ---- downloads ----
+const buttons = ['roller3mf', 'handle3mf'];
 let hosted = null; const inClaude = !!window.claude?.use;
-if (inClaude) claude.use('downloads').then(d => { hosted = d; if (!d) $('mf').hidden = $('stl').hidden = true; });
-const exporting = on => { $('mf').disabled = $('stl').disabled = on; };
-for (const [id, kind] of [['mf', '3mf'], ['stl', 'stl']]) $(id).onclick = () => { exporting(true); worker.postMessage({ type: 'export', kind, what: S.parts, p: params() }); };
-async function save({ kind, out }) {
+if (inClaude) claude.use('downloads').then(d => { hosted = d; if (!d) for (const id of buttons) $(id).hidden = true; });
+const exporting = on => { for (const id of buttons) $(id).disabled = on; };
+// The roller and the handle are separate 3MF files, so each opens on its own plate. Slicers only read
+// a plate layout from files that also carry a printer profile, which would replace the person's own.
+for (const [id, what] of [['roller3mf', 'roller'], ['handle3mf', 'handle']]) $(id).onclick = () => { exporting(true); worker.postMessage({ type: 'export', what, p: params() }); };
+async function save({ what, out }) {
   exporting(false);
-  const data = new Blob([out], { type: { stl: 'model/stl', '3mf': 'model/3mf', zip: 'application/zip' }[kind] }), filename = `${S.core === 'frame' && S.parts === 'handle' ? 'handle' : name}-${S.diameter}x${S.length}mm.${kind}`;
+  const data = new Blob([out], { type: 'model/3mf' }), filename = `${what === 'handle' ? 'handle' : name + '-roller'}-${S.diameter}x${S.length}mm.3mf`;
   if (inClaude) { try { await hosted.save({ filename, data }); } catch (e) { $('warn').textContent = 'The file was not saved' + (e?.message ? ': ' + e.message : '.'); } return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
 }
@@ -4726,26 +4720,24 @@ let framed = 0;
 function paint(m) {
   const p = m.p, D = dims(p);
   if (gl) {
-    const g = new THREE.BufferGeometry(), H = m.handle, total = H ? 2 * H.sizes.W + 8 : p.length + (p.core !== 'handles' ? 0 : 2 * (p.handleLength + D.low)), tall = H ? H.sizes.end + p.diameter / 2 : p.diameter * 1.25, size = Math.hypot(total, tall) / 2;
+    const g = new THREE.BufferGeometry(), H = m.handle, total = 2 * H.sizes.W + 8, tall = H.sizes.end + p.diameter / 2, size = Math.hypot(total, tall) / 2;
     g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, p.length / 2), size * 1.2);
     for (const e of extras) {
-      e.visible = !!H; if (!H) continue;
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(H[e.key].pos, 3)); q.setIndex(new THREE.BufferAttribute(H[e.key].idx, 1)); q.computeBoundingSphere();
       e.geometry.dispose(); e.geometry = q;
     }
     roller.geometry.dispose(); roller.geometry = g; roller.position.z = -p.length / 2;
     // re-frame only when the roller changes size, so pattern edits never move the camera
-    if (Math.abs(size - framed) > 0.01) { framed = size; camera.position.sub(controls.target); camera.position.setLength(Math.max(total / camera.aspect, tall) / 2 / Math.tan(Math.PI / 12) * 1.15 + p.diameter / 2); controls.target.set(0, H ? (p.diameter / 2 - H.sizes.end) / 2 : 0, 0); camera.position.add(controls.target); controls.update(); }
+    if (Math.abs(size - framed) > 0.01) { framed = size; camera.position.sub(controls.target); camera.position.setLength(Math.max(total / camera.aspect, tall) / 2 / Math.tan(Math.PI / 12) * 1.15 + p.diameter / 2); controls.target.set(0, (p.diameter / 2 - H.sizes.end) / 2, 0); camera.position.add(controls.target); controls.update(); }
     draw();
   }
   const c = $('clay'); c.width = m.nu * 2; c.height = m.nv + 1;
   const im = new ImageData(m.clay, m.nu, m.nv + 1), k = c.getContext('2d'); k.putImageData(im, 0, 0); k.putImageData(im, m.nu, 0);
-  const w = [...m.warnings], wall = D.low - p.bore / 2;
-  if (p.core === 'bore' && wall < 1.2) w.push('The hole is too big for this diameter, so it was reduced to leave a 1.2 mm wall.');
+  const w = [...m.warnings];
   if (!gl) w.push('3D view is unavailable in this browser. The imprint and downloads still work.');
   $('warn').textContent = w.join('\n');
-  $('info').textContent = `One turn covers ${D.turn.toFixed(1)} mm. ${(m.idx.length / 3000).toFixed(0)}k triangles, ${m.volume.toFixed(0)} cm³ solid${m.handle ? ` plus ${(m.handle.frame.volume + m.handle.axle.volume).toFixed(0)} cm³ handle` : ''}, built in ${m.ms.toFixed(0)} ms.`;
+  $('info').textContent = `One turn covers ${D.turn.toFixed(1)} mm. ${(m.idx.length / 3000).toFixed(0)}k triangles, ${m.volume.toFixed(0)} cm³ roller plus ${(m.handle.frame.volume + m.handle.axle.volume).toFixed(0)} cm³ handle, built in ${m.ms.toFixed(0)} ms.`;
   document.body.dataset.ready = '1';
 }
 const ro = new ResizeObserver(() => {

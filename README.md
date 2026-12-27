@@ -1,13 +1,14 @@
 # Clay roller maker
 
-Turns an image into a 3D printable texture roller for clay, with an optional clip-on handle.
+Turns an image into a 3D printable texture roller for clay, with a clip-on handle and axle.
 
 **Use it: https://goodlyrottenapple.github.io/clay-roller/**
 
 Or open `index.html` in a browser. It is one offline file: images never leave your computer.
 
-- `src/core.js` geometry (image to watertight mesh, STL and 3MF writers)
+- `src/core.js` geometry (image to watertight mesh, 3MF writer)
 - `src/handle.js` clip-on handle and axle, sized to the roller
+- the roller and handle download as separate 3MF files, one plate each, with print settings (`PRINT` in `src/core.js`) for Bambu Studio, OrcaSlicer and PrusaSlicer. No printer profile is included, so your own stays selected
 - `src/app.js`, `src/page.html` interface
 - `npm install`, then `npm run build` rebuilds `index.html`; `npm test` checks the geometry
 

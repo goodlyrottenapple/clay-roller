@@ -102,7 +102,7 @@ function buildHandle(M, p, D) {
 /** Parts to save, each moved to its printing position: roller upright, handle flat, axle on its flat side. */
 function printParts(p, m, what) {
   const H = m.handle, parts = [];
-  if (!H || what !== 'handle') parts.push({ name: 'roller', pos: m.pos, idx: m.idx, at: [0, 0, p.core === 'handles' ? -lowest(m.pos) : 0] });
+  if (!H || what !== 'handle') parts.push({ name: 'roller', pos: m.pos, idx: m.idx, at: [0, 0, 0] });
   if (H && what !== 'roller') {
     const s = H.sizes, A = new Float32Array(H.axle.pos.length), F = H.frame.pos;
     for (let k = 0; k < A.length; k += 3) { A[k] = H.axle.pos[k]; A[k + 1] = -H.axle.pos[k + 2]; A[k + 2] = H.axle.pos[k + 1] + s.flat; }   // lay it on the flat
@@ -111,4 +111,3 @@ function printParts(p, m, what) {
   }
   return parts;
 }
-function lowest(P) { let z = Infinity; for (let k = 2; k < P.length; k += 3) z = Math.min(z, P[k]); return z; }
