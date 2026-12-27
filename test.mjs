@@ -1,6 +1,6 @@
 // Checks geometry on a range of settings: watertight, right size, right wall angle, valid files.
 import fs from 'node:fs'; import * as fflate from 'fflate'; import Module from 'manifold-3d';
-const core = new Function(fs.readFileSync(new URL('src/core.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('src/handle.js', import.meta.url), 'utf8') + ';return {dims,pyramid,build,imprint,to3MF,buildHandle,handleSizes,printParts,fitBore,HANDLE}')();
+const core = new Function(fs.readFileSync(new URL('src/core.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('src/handle.js', import.meta.url), 'utf8') + ';return {dims,pyramid,build,imprint,to3MF,buildHandle,handleSizes,printParts,fitBore,HANDLE,rollerSize}')();
 const base = { diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 0, smooth: .25, weight: 0, specks: .3, threshold: .5, raise: 'dark', mirror: true, seam: 'none', blend: 15, around: 1, rows: 1, bore: 10, detail: .2, crop: { x: 0, y: 0, w: 1, h: 1 } };
 // jagged, off-centre test picture: disc, thin line, triangle, specks, touching the edges
 const W = 500, H = 320, d = new Float32Array(W * H).fill(1);
@@ -68,6 +68,14 @@ for (let diameter = 25; diameter <= 120; diameter++) for (let depth = 3; depth <
   const p = { ...base, ...core.HANDLE, diameter, depth: depth / 10 }; p.bore = core.fitBore(p); const D = core.dims(p), s = core.handleSizes(p, D);
   if (diameter >= 40) ok(p.bore === 15, `hole ${p.bore} at ${diameter}`);
   if (s.nose > D.low - .5) { tight.push(`${diameter}/${depth / 10}`); }
+}
+// Height sets the size: the picture is never stretched, and the diameter stays usable.
+for (const seam of ['none', 'blend', 'mirror']) for (const rows of [1, 4, 12]) for (const shape of [.05, .7, 3, 30]) for (const height of [15, 90, 250]) for (const border of [0, 4, 20]) {
+  const q = { ...base, seam, rows, height, border }, r = core.rollerSize(q, shape), p = { ...q, ...r }, D = core.dims(p), id = JSON.stringify({ seam, rows, shape, height, border, r });
+  const m = seam === 'mirror' ? 2 : 1, w = D.turn / p.around / m / (1 - D.blendU), h = D.band / rows / (rows > 1 ? m : 1) / (1 - D.blendV);
+  ok(p.diameter >= 25 - 1e-6 && p.diameter <= 120 + 1e-6 && Number.isInteger(p.around) && p.length > 0, 'size ' + id); ok(Math.abs(h / w / shape - 1) < 1e-6, 'stretched ' + id);
+  ok(Math.abs(p.length - height) < 1e-6 || p.length < height && p.around === 1, 'height not kept ' + id);
+  const one = p.diameter / p.around; ok(p.around === 1 || p.diameter - one < 25 || Math.abs(p.diameter - 40) <= one / 2 + 1e-6, 'not nearest 40 ' + id);
 }
 if (!part) console.log('sizes where the tips touch (warned in the app):', tight.length, tight[0], tight.at(-1));
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

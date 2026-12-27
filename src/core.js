@@ -15,15 +15,28 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 function dims(p) {
   const R = p.diameter / 2, low = R - p.depth;
   const turn = TAU * R;                       // clay covered by one revolution
-  const band = Math.max(1, p.length - 2 * p.border);
+  const band = Math.max(0.01, p.length - 2 * p.border);
   const hole = Math.min(p.bore / 2, low - 1.2);
   const run = p.depth * Math.tan(p.draft * Math.PI / 180);      // wall footprint
   const blendU = p.seam === 'blend' ? p.blend / 100 : 0;
   const blendV = p.rows > 1 ? blendU : 0;
-  // width / height the crop needs for the pattern to be undistorted
-  const m = p.seam === 'mirror' ? 2 : 1, mv = p.rows > 1 ? m : 1;
-  const aspect = (turn / p.around / m / (1 - blendU)) / (band / p.rows / mv / (1 - blendV));
-  return { R, low, turn, band, hole, run, blendU, blendV, aspect };
+  return { R, low, turn, band, hole, run, blendU, blendV };
+}
+
+const DIAMETER = [25, 120], IDEAL = 40;                         // mm; thinner rollers do not suit the handle
+/** Picture lengths covered by n repeats. */
+const span = (p, n) => n * (p.seam === 'mirror' ? 2 : p.seam === 'blend' ? 1 - p.blend / 100 : 1);
+/**
+ * Roller size from its height and the picture; `shape` is height / width of the crop. The picture is never
+ * stretched, so the diameter follows. It repeats around as often as brings the diameter closest to ideal.
+ */
+function rollerSize(p, shape) {
+  const border = Math.min(p.border, (p.height - 5) / 2), along = p.rows > 1 ? span(p, p.rows) : 1;
+  let band = p.height - 2 * border;
+  const each = () => band / along / shape * span(p, 1) / Math.PI;               // diameter added by one repeat
+  if (each() > DIAMETER[1]) band *= DIAMETER[1] / each();                       // even one repeat is too much: lower the roller
+  const around = Math.max(1, Math.ceil(DIAMETER[0] / each() - 1e-9), Math.round(IDEAL / each()));
+  return { diameter: around * each(), length: band + 2 * border, border, around, tile: band / along };
 }
 
 /** Successive half-size copies, so shrinking a big image does not alias. */
@@ -198,7 +211,7 @@ function build(p, pyr) {
   }
   if (p.specks > 0) despeckle(f, nu, rows, p.specks / (hu * hv));
   let up = 0; for (let k = 0; k < f.length; k++) if (f[k] > 0) up++;
-  if (!up || up === f.length) warnings.push('Nothing to emboss: move the black/white cut-off or the crop.');
+  if (!up || up === f.length) warnings.push('Nothing to emboss: move the cut-off or the crop.');
 
   const reach = Math.max(Math.abs(off), Math.abs(off + width)) + 2 * Math.max(hu, hv);
   const sd = distance(f, nu, rows, hu, hv, reach);

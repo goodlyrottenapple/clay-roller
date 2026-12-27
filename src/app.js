@@ -1,31 +1,27 @@
 {
 const $ = id => document.getElementById(id);
 const KEY = 'clay-roller-1';
-const defaults = { convert: 'bright', showBW: true, diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, around: 1, rows: 1, lock: true };
+const defaults = { convert: 'bright', height: 90, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, rows: 1 };
 
 // [key, label, min, max, step, note, show-if]
 const groups = [
-  ['Black and white', [
+  ['Image', [
     ['convert', 'Convert by', { bright: 'Brightness', back: 'Unlike background', red: 'Red filter', green: 'Green filter', blue: 'Blue filter' }],
-    ['threshold', 'Black/white cut-off', 0.02, 0.98, 0.01, 'Set automatically; higher turns more black'],
-    ['showBW', 'Show the image in black and white']]],
+    ['threshold', 'Cut-off', 0.02, 0.98, 0.01, '']]],
   ['Edges and walls', [
-    ['smooth', 'Edge smoothing (mm)', 0, 3, 0.05, 'Set from the image size when you open one'],
-    ['draft', 'Wall slope (°)', 0, 60, 1, '0 is vertical; 15 to 30 releases well'],
+    ['smooth', 'Edge smoothing (mm)', 0, 3, 0.05, ''],
+    ['draft', 'Wall slope (°)', 0, 60, 1, ''],
     ['round', 'Soften wall edges (%)', 0, 100, 5, ''],
     ['depth', 'Relief depth (mm)', 0.3, 5, 0.1, ''],
-    ['weight', 'Thicken or thin lines (mm)', -1, 1, 0.05, ''],
+    ['weight', 'Line thickness (mm)', -1, 1, 0.05, ''],
     ['specks', 'Remove specks under (mm²)', 0, 5, 0.1, '']]],
-  ['Pattern', [
+  ['Pattern and roller', [
+    ['height', 'Roller width (mm)', 15, 250, 1, ''],
     ['raise', 'Raised on the roller', { dark: 'Black areas', light: 'White areas' }],
     ['mirror', 'Clay imprint matches the image'],
-    ['around', 'Repeats around', 1, 12, 1, ''],
-    ['rows', 'Repeats along', 1, 12, 1, ''],
+    ['rows', 'Vertical repeat', 1, 12, 1, ''],
     ['seam', 'Joins', { none: 'As is (tileable image)', blend: 'Blend edges', mirror: 'Mirror repeats' }],
-    ['blend', 'Blend width (%)', 2, 40, 1, '', p => p.seam === 'blend']]],
-  ['Roller', [
-    ['diameter', 'Overall diameter (mm)', 25, 120, 1, 'Measured over the raised pattern'],
-    ['length', 'Length (mm)', 15, 250, 1, ''],
+    ['blend', 'Blend width (%)', 2, 40, 1, '', p => p.seam === 'blend'],
     ['border', 'Plain border at each end (mm)', 0, 20, 0.5, '']]],
 ];
 const all = groups.flatMap(g => g[1]), num = all.filter(c => typeof c[2] === 'number'), pick = all.filter(c => c[2] && typeof c[2] === 'object');
@@ -46,27 +42,26 @@ $('controls').innerHTML = groups.map(([title, cs]) => `<h2>${title}</h2>` + cs.m
 function show() {
   for (const [k] of num) { $(k).value = S[k]; if (document.activeElement !== $(k + '-n')) $(k + '-n').value = S[k]; }
   for (const [k] of pick) $(k).value = S[k];
-  $('mirror').checked = S.mirror; $('showBW').checked = S.showBW; $('lock').checked = S.lock;
+  $('mirror').checked = S.mirror;
   for (const [k, , , , , , when] of all) if (when) document.querySelector(`[data-k=${k}]`).hidden = !when(S);
 }
 function set(k, v) {
   S[k] = v;
-  if (S.border * 2 > S.length - 4) S.border = Math.max(0, (S.length - 4) / 2);
   changed();
 }
 function changed() {
-  retile(); fitCrop(); show(); drawCrop(); request();
+  fitCrop(); show(); drawCrop(); request();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
 }
 for (const [k, , lo, hi] of num) {
   $(k).oninput = e => set(k, +e.target.value);
-  $(k + '-n').oninput = e => { const v = e.target.valueAsNumber; if (v >= lo && v <= hi) set(k, ['around', 'rows'].includes(k) ? Math.round(v) : v); };
-  $(k + '-n').onchange = e => { const v = e.target.valueAsNumber; if (!isNaN(v)) set(k, ['around', 'rows'].includes(k) ? Math.round(Math.min(hi, Math.max(lo, v))) : Math.min(hi, Math.max(lo, v))); e.target.value = S[k]; };
+  $(k + '-n').oninput = e => { const v = e.target.valueAsNumber; if (v >= lo && v <= hi) set(k, k === 'rows' ? Math.round(v) : v); };
+  $(k + '-n').onchange = e => { const v = e.target.valueAsNumber; if (!isNaN(v)) set(k, k === 'rows' ? Math.round(Math.min(hi, Math.max(lo, v))) : Math.min(hi, Math.max(lo, v))); e.target.blur(); show(); };
 }
 for (const [k] of pick) $(k).onchange = e => { S[k] = e.target.value; if (k === 'convert') convert(); changed(); };
-for (const k of ['mirror', 'lock', 'showBW']) $(k).onchange = e => set(k, e.target.checked);
+$('mirror').onchange = e => set('mirror', e.target.checked);
 $('form').onsubmit = e => e.preventDefault();
-$('reset').onclick = () => { S = { ...defaults, lock: S.lock }; convert(true); changed(); };
+$('reset').onclick = () => { S = { ...defaults }; convert(true); changed(); };
 
 // ---- source image and crop ----
 let src = null, crop = { x: 0, y: 0, w: 1, h: 1 }, name = 'roller';
@@ -117,9 +112,8 @@ function convert(auto = true, guess = false) {
   const d = grey(pixels(src), S.convert, bg, far);
   worker.postMessage({ type: 'image', img: { w: src.width, h: src.height, d } }, [d.buffer]);
 }
-/** What the crop box shows: the original, or the picture after the cut-off. */
+/** What the crop box shows: the picture after the cut-off. */
 function shown() {
-  if (!S.showBW) return src;
   if (bw?.of !== thumbGrey || bw.at !== S.threshold) {
     const [c, g] = makeCanvas(thumb.width, thumb.height), im = g.createImageData(c.width, c.height), out = new Uint32Array(im.data.buffer);
     for (let i = 0; i < out.length; i++) out[i] = thumbGrey[i] < S.threshold ? 0xff000000 : 0xffffffff;
@@ -127,25 +121,11 @@ function shown() {
   }
   return bw.c;
 }
-function setImage(canvas, auto = true, guess = false) { tiled = null; crop = { x: 0, y: 0, w: 1, h: 1 }; useImage(canvas, auto, guess); changed(); }
-function useImage(canvas, auto, guess) {
-  src = canvas;
+function setImage(canvas, auto = true, guess = false) {
+  src = canvas; crop = { x: 0, y: 0, w: 1, h: 1 };
   const k = Math.min(1, 900 / Math.max(src.width, src.height)), [c, g] = makeCanvas(Math.max(2, Math.round(src.width * k)), Math.max(2, Math.round(src.height * k)));
   g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height); thumb = c;
-  convert(auto, guess);
-}
-// Starter patterns are small tiles. The picture is three tiles wide, so a full-width crop joins up round
-// the roller, and has just enough rows to cover its length without stretching.
-const ACROSS = 3, PX = 500;
-let tiled = null;
-function useTile(tile) { tiled = { tile, rows: 0 }; crop = { x: 0, y: 0, w: 1, h: 1 }; retile(true); changed(); }
-function retile(auto = false) {
-  if (!tiled) return;
-  const rows = clamp(Math.ceil(ACROSS / dims(S).aspect - 1e-9), 1, 12); if (rows === tiled.rows) return;
-  const [c, g] = makeCanvas(ACROSS * PX, rows * PX); g.imageSmoothingQuality = 'high';
-  for (let y = 0; y < rows; y++) for (let x = 0; x < ACROSS; x++) g.drawImage(tiled.tile, x * PX, y * PX, PX, PX);
-  if (tiled.rows) { crop.y *= tiled.rows / rows; crop.h *= tiled.rows / rows; }     // stay on the same tiles
-  tiled.rows = rows; useImage(c, auto, false);
+  convert(auto, guess); changed();
 }
 const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); return [c, g]; };
 function openFile(file) {
@@ -157,9 +137,9 @@ function openFile(file) {
     w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
     const [c, g] = makeCanvas(w, h); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
     name = file.name.replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-') || 'roller';
-    S.lock = true; S.around = S.rows = 1; tiled = null; crop = { x: 0, y: 0, w: 1, h: 1 }; src = c; fitCrop();
+    S.rows = 1;
     // a blur of about one source pixel removes stair-steps without eating detail
-    S.smooth = clamp(Math.round(1.05 * dims(S).turn / (crop.w * w) * 20) / 20, 0.15, 3); setImage(c, true, true);
+    S.smooth = clamp(Math.round(1.05 * rollerSize(S, h / w).tile / h * 20) / 20, 0.15, 3); setImage(c, true, true);
   };
   im.onerror = () => { URL.revokeObjectURL(url); $('warn').textContent = 'That file could not be read as an image. Try PNG, JPEG or SVG.'; };
   im.src = url;
@@ -170,19 +150,11 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classLi
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });
 addEventListener('paste', e => { const f = [...e.clipboardData.files].find(f => f.type.startsWith('image/')); if (f) openFile(f); });
 $('turn').onclick = () => {
-  const from = tiled ? tiled.tile : src, [c, g] = makeCanvas(from.height, from.width);
-  g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(from, 0, 0); tiled ? useTile(c) : setImage(c, false);
+  const [c, g] = makeCanvas(src.height, src.width);
+  g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0); setImage(c, false);
 };
-// crop width/height ratio, in image fractions, that gives an undistorted pattern
-const ratio = () => dims(S).aspect * src.height / src.width;
 function fitCrop() {
-  if (!src) return;
-  if (S.lock) {
-    const mx = crop.x + crop.w / 2, my = crop.y + crop.h / 2, r = ratio();
-    // keep the scale the person chose, shrinking only if the new shape does not fit
-    let w = Math.max(crop.w, crop.h * r); w = Math.min(w, 1, r);
-    crop = { w, h: w / r, x: mx - w / 2, y: my - w / r / 2 };
-  }
+  crop.w = Math.min(crop.w, 1); crop.h = Math.min(crop.h, 1);
   crop.x = clamp(crop.x, 0, 1 - crop.w); crop.y = clamp(crop.y, 0, 1 - crop.h);
 }
 function drawCrop() {
@@ -209,11 +181,10 @@ cc.onpointermove = e => {
   const [x, y] = at(e);
   if (drag.sx) {
     const { ax, ay, sx, sy } = drag, mw = sx > 0 ? 1 - ax : ax, mh = sy > 0 ? 1 - ay : ay;
-    let w = clamp((x - ax) * sx, 0.03, mw), h = clamp((y - ay) * sy, 0.03, mh);
-    if (S.lock) { const r = ratio(); w = Math.min(Math.max(w, h * r), mw, mh * r); h = w / r; }
+    const w = clamp((x - ax) * sx, 0.03, mw), h = clamp((y - ay) * sy, 0.03, mh);
     crop = { w, h, x: sx > 0 ? ax : ax - w, y: sy > 0 ? ay : ay - h };
   } else { crop.x = clamp(x - drag.dx, 0, 1 - crop.w); crop.y = clamp(y - drag.dy, 0, 1 - crop.h); }
-  drawCrop(); request();
+  show(); drawCrop(); request();
 };
 cc.onpointerup = cc.onpointercancel = () => { drag = null; };
 cc.onkeydown = e => {
@@ -221,7 +192,7 @@ cc.onkeydown = e => {
   if (m) { crop.x += m[0] * 0.01; crop.y += m[1] * 0.01; }
   else if (z) { const k = Math.min(z, 1 / crop.w, 1 / crop.h), w = crop.w * k, h = crop.h * k; crop = { w, h, x: crop.x + (crop.w - w) / 2, y: crop.y + (crop.h - h) / 2 }; }
   else return;
-  e.preventDefault(); fitCrop(); drawCrop(); request();
+  e.preventDefault(); fitCrop(); show(); drawCrop(); request();
 };
 
 // ---- worker: builds the mesh off the main thread, always the newest settings ----
@@ -237,7 +208,7 @@ const make = async p => {
   }
   mesh.handle = handle;
   const s = handle.sizes;
-  if (s.nose > D.low - 0.5) mesh.warnings.push('The handle tips would touch the clay. Use a roller of at least ' + Math.ceil(2 * (s.nose + 0.5 + p.depth)) + ' mm, or less relief depth.');
+  if (s.nose > D.low - 0.5) mesh.warnings.push('The handle tips would touch the clay. Change the roller width or reduce the relief depth.');
   if (p.bore / 2 > D.hole + 1e-6) mesh.warnings.push('The hole was reduced to leave a 1.2 mm wall.');
   last = k; return mesh;
 };
@@ -251,7 +222,7 @@ const handleMessage = async q => {
       postMessage({ type: 'mesh', pos, idx, nu, nv, warnings, volume, handle, clay, ms: performance.now() - t, p: q.p }, [clay.buffer]);
     } else {
       const out = to3MF(printParts(q.p, m, q.what), fflate);
-      postMessage({ type: 'file', what: q.what, out }, [out.buffer]);
+      postMessage({ type: 'file', what: q.what, size: { diameter: q.p.diameter, length: q.p.length }, out }, [out.buffer]);
     }
   } catch (e) { last = ''; postMessage({ type: 'error', message: String(e && e.message || e) }); }
 };
@@ -259,7 +230,11 @@ let queue = Promise.resolve(); onmessage = e => { queue = queue.then(() => handl
 const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
 { const w = Uint8Array.from(atob($('manifold-wasm').textContent), c => c.charCodeAt(0)); worker.postMessage({ type: 'wasm', wasm: w }, [w.buffer]); }
 let busy = false, dirty = false;
-const params = () => { const { showBW, convert, lock, ...p } = S; return { ...p, ...HANDLE, detail: 0.2, bore: fitBore({ ...p, ...HANDLE }), crop: { ...crop } }; };
+const sizeNow = () => rollerSize(S, crop.h * src.height / (crop.w * src.width));
+const params = () => {
+  const { convert, height, ...rest } = S, { tile, ...size } = sizeNow(), p = { ...rest, ...size };
+  return { ...p, ...HANDLE, detail: 0.2, bore: fitBore({ ...p, ...HANDLE }), crop: { ...crop } };
+};
 function request() { if (!src) return; if (busy) { dirty = true; return; } busy = true; dirty = false; worker.postMessage({ type: 'build', p: params() }); }
 worker.onmessage = ({ data: m }) => {
   if (m.type === 'mesh') { busy = false; paint(m); if (dirty) request(); }
@@ -276,9 +251,9 @@ const exporting = on => { for (const id of buttons) $(id).disabled = on; };
 // The roller and the handle are separate 3MF files, so each opens on its own plate. Slicers only read
 // a plate layout from files that also carry a printer profile, which would replace the person's own.
 for (const [id, what] of [['roller3mf', 'roller'], ['handle3mf', 'handle']]) $(id).onclick = () => { exporting(true); worker.postMessage({ type: 'export', what, p: params() }); };
-async function save({ what, out }) {
+async function save({ what, out, size }) {
   exporting(false);
-  const data = new Blob([out], { type: 'model/3mf' }), filename = `${what === 'handle' ? 'handle' : name + '-roller'}-${S.diameter}x${S.length}mm.3mf`;
+  const data = new Blob([out], { type: 'model/3mf' }), filename = `${what === 'handle' ? 'handle' : name + '-roller'}-${Math.round(size.diameter)}x${Math.round(size.length)}mm.3mf`;
   if (inClaude) { try { await hosted.save({ filename, data }); } catch (e) { $('warn').textContent = 'The file was not saved' + (e?.message ? ': ' + e.message : '.'); } return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
 }
@@ -290,12 +265,20 @@ try {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 1, 1, 5000); camera.position.set(-45, 90, 260);
   controls = new THREE.OrbitControls(camera, gl.domElement); controls.addEventListener('change', draw);
   const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(-1.6, 1.5, 0.25); camera.add(key); scene.add(camera, new THREE.HemisphereLight(0xdfe6ff, 0x5a6cb0, 0.75));
-  roller = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.7, flatShading: true }));
+  roller = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xd3d7e0, roughness: 0.7, flatShading: true }));
   const g = new THREE.Group(); g.rotation.y = Math.PI / 2; g.add(roller); scene.add(g);
   extras = ['frame', 'axle'].map((k, i) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: [0xffcf33, 0xe8754f][i], roughness: 0.75, flatShading: true })); m.key = k; scene.add(m); return m; });
 } catch (e) { gl = null; }
 function draw() { if (gl && !frame) frame = requestAnimationFrame(() => { frame = 0; gl.render(scene, camera); }); }
-let framed = 0;
+let framed = 0, clay = null;
+/** Rolled clay from edge to edge: as many turns as fit, and always at least one whole turn. */
+function drawClay() {
+  if (!clay) return;
+  const c = $('clay'), W = c.parentElement.clientWidth, H = Math.min(innerHeight * (innerWidth > 680 ? 0.27 : 0.13), W * clay.length / clay.turn);
+  const w = Math.round(W * devicePixelRatio), h = Math.round(H * devicePixelRatio), one = h * clay.turn / clay.length, g = c.getContext('2d');
+  c.width = w; c.height = h; c.style.height = H + 'px'; g.imageSmoothingQuality = 'high';
+  for (let x = 0; x < w; x += one) { const l = Math.round(x); g.drawImage(clay.c, l, 0, Math.round(x + one) - l, h); }      // whole pixels, so the joins do not show
+}
 function paint(m) {
   const p = m.p, D = dims(p);
   if (gl) {
@@ -311,17 +294,17 @@ function paint(m) {
     if (Math.abs(size - framed) > 0.01) { framed = size; camera.position.sub(controls.target); camera.position.setLength(Math.max(total / camera.aspect, tall) / 2 / Math.tan(Math.PI / 12) * 1.15 + p.diameter / 2); controls.target.set(0, (p.diameter / 2 - H.sizes.end) / 2, 0); camera.position.add(controls.target); controls.update(); }
     draw();
   }
-  const c = $('clay'); c.width = m.nu * 2; c.height = m.nv + 1;
-  const im = new ImageData(m.clay, m.nu, m.nv + 1), k = c.getContext('2d'); k.putImageData(im, 0, 0); k.putImageData(im, m.nu, 0);
-  const w = [...m.warnings];
+  const [c, k] = makeCanvas(m.nu, m.nv + 1); k.putImageData(new ImageData(m.clay, m.nu, m.nv + 1), 0, 0);
+  clay = { c, turn: D.turn, length: p.length }; drawClay();
+  const w = [...m.warnings]; if (p.length < S.height - 0.5) w.push(`The roller was narrowed to ${Math.round(p.length)} mm, because this wide crop would make it more than 120 mm across. Crop it narrower or raise the vertical repeat.`);
   if (!gl) w.push('3D view is unavailable in this browser. The imprint and downloads still work.');
   $('warn').textContent = w.join('\n');
-  $('info').textContent = `One turn covers ${D.turn.toFixed(1)} mm. ${(m.idx.length / 3000).toFixed(0)}k triangles, ${m.volume.toFixed(0)} cm³ roller plus ${(m.handle.frame.volume + m.handle.axle.volume).toFixed(0)} cm³ handle, built in ${m.ms.toFixed(0)} ms.`;
+  $('info').textContent = `Roller ${p.diameter.toFixed(1)} mm in diameter and ${p.length.toFixed(0)} mm wide${p.around > 1 ? `, image repeated ${p.around} times around` : ''}. ${(m.idx.length / 3000).toFixed(0)}k triangles, ${m.volume.toFixed(0)} cm³ roller plus ${(m.handle.frame.volume + m.handle.axle.volume).toFixed(0)} cm³ handle, built in ${m.ms.toFixed(0)} ms.`;
   document.body.dataset.ready = '1';
 }
 const ro = new ResizeObserver(() => {
   const v = $('view'); if (gl && v.clientHeight) { gl.setSize(v.clientWidth, v.clientHeight); camera.aspect = v.clientWidth / v.clientHeight; camera.updateProjectionMatrix(); gl.render(scene, camera); }
-  drawCrop();
+  drawCrop(); drawClay();
 }); ro.observe($('view')); ro.observe(cc);
 
 // ---- starter patterns, all drawn to tile ----
@@ -339,8 +322,11 @@ const starters = {
   Triangles: g => { const s = N / 6; for (let j = 0; j < 6; j++) for (let i = -1; i < 7; i++) { const x = (i + (j & 1) / 2) * s, y = j * s; g.fillStyle = '#000'; g.beginPath(); g.moveTo(x + s / 2, y + 16); g.lineTo(x + s - 18, y + s - 12); g.lineTo(x + 18, y + s - 12); g.fill(); } },
   Pebbles: g => { let q = 7; const R = () => (q = q * 16807 % 2147483647) / 2147483647, done = []; for (let n = 0; n < 4000; n++) { const x = R() * N, y = R() * N, r = 22 + R() * 62, dd = (a, b) => Math.min(Math.abs(a - b), N - Math.abs(a - b)); if (done.some(o => Math.hypot(dd(o[0], x), dd(o[1], y)) < o[2] + r + 10)) continue; done.push([x, y, r]); const t = R() * 3, e = .75 + R() * .25; wrap(x, y, (X, Y) => { g.fillStyle = '#000'; g.beginPath(); g.ellipse(X, Y, r, r * e, t, 0, 7); g.fill(); }); } },
 };
-const start = k => { const [c, g] = makeCanvas(N, N); starters[k](g); name = k.toLowerCase(); return c; };
-const begin = k => { S.lock = true; S.seam = 'none'; S.convert = 'bright'; S.around = S.rows = 1; useTile(start(k)); };
+const start = k => { const [c, g] = makeCanvas(N, N); starters[k](g); name = k.toLowerCase();
+  const [s, q] = makeCanvas(3 * 500, 2 * 500); q.imageSmoothingQuality = 'high';      // 3 x 2 tiles, so the box shows the whole roller
+  for (let x = 0; x < 3; x++) for (let y = 0; y < 2; y++) q.drawImage(c, x * 500, y * 500, 500, 500);
+  return s; };
+const begin = k => { S.seam = 'none'; S.convert = 'bright'; S.rows = 1; setImage(start(k)); };
 for (const k in starters) { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.onclick = () => begin(k); $('starters').append(b); }
 begin('Leaves');
 }
