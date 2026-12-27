@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id);
 const KEY = 'clay-roller-1';
-const defaults = { convert: 'bright', showBW: true, diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, around: 3, rows: 2, lock: false };
+const defaults = { convert: 'bright', showBW: true, diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, around: 1, rows: 1, lock: true };
 
 // [key, label, min, max, step, note, show-if]
 const groups = [
@@ -55,7 +55,7 @@ function set(k, v) {
   changed();
 }
 function changed() {
-  fitCrop(); show(); drawCrop(); request();
+  retile(); fitCrop(); show(); drawCrop(); request();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
 }
 for (const [k, , lo, hi] of num) {
@@ -127,11 +127,25 @@ function shown() {
   }
   return bw.c;
 }
-function setImage(canvas, auto = true, guess = false) {
-  src = canvas; crop = { x: 0, y: 0, w: 1, h: 1 };
+function setImage(canvas, auto = true, guess = false) { tiled = null; crop = { x: 0, y: 0, w: 1, h: 1 }; useImage(canvas, auto, guess); changed(); }
+function useImage(canvas, auto, guess) {
+  src = canvas;
   const k = Math.min(1, 900 / Math.max(src.width, src.height)), [c, g] = makeCanvas(Math.max(2, Math.round(src.width * k)), Math.max(2, Math.round(src.height * k)));
   g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height); thumb = c;
-  convert(auto, guess); changed();
+  convert(auto, guess);
+}
+// Starter patterns are small tiles. The picture is three tiles wide, so a full-width crop joins up round
+// the roller, and has just enough rows to cover its length without stretching.
+const ACROSS = 3, PX = 500;
+let tiled = null;
+function useTile(tile) { tiled = { tile, rows: 0 }; crop = { x: 0, y: 0, w: 1, h: 1 }; retile(true); changed(); }
+function retile(auto = false) {
+  if (!tiled) return;
+  const rows = clamp(Math.ceil(ACROSS / dims(S).aspect - 1e-9), 1, 12); if (rows === tiled.rows) return;
+  const [c, g] = makeCanvas(ACROSS * PX, rows * PX); g.imageSmoothingQuality = 'high';
+  for (let y = 0; y < rows; y++) for (let x = 0; x < ACROSS; x++) g.drawImage(tiled.tile, x * PX, y * PX, PX, PX);
+  if (tiled.rows) { crop.y *= tiled.rows / rows; crop.h *= tiled.rows / rows; }     // stay on the same tiles
+  tiled.rows = rows; useImage(c, auto, false);
 }
 const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); return [c, g]; };
 function openFile(file) {
@@ -143,7 +157,7 @@ function openFile(file) {
     w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
     const [c, g] = makeCanvas(w, h); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
     name = file.name.replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-') || 'roller';
-    S.lock = true; S.around = S.rows = 1; crop = { x: 0, y: 0, w: 1, h: 1 }; src = c; fitCrop();
+    S.lock = true; S.around = S.rows = 1; tiled = null; crop = { x: 0, y: 0, w: 1, h: 1 }; src = c; fitCrop();
     // a blur of about one source pixel removes stair-steps without eating detail
     S.smooth = clamp(Math.round(1.05 * dims(S).turn / (crop.w * w) * 20) / 20, 0.15, 3); setImage(c, true, true);
   };
@@ -156,8 +170,8 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classLi
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });
 addEventListener('paste', e => { const f = [...e.clipboardData.files].find(f => f.type.startsWith('image/')); if (f) openFile(f); });
 $('turn').onclick = () => {
-  const [c, g] = makeCanvas(src.height, src.width);
-  g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0); setImage(c, false);
+  const from = tiled ? tiled.tile : src, [c, g] = makeCanvas(from.height, from.width);
+  g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(from, 0, 0); tiled ? useTile(c) : setImage(c, false);
 };
 // crop width/height ratio, in image fractions, that gives an undistorted pattern
 const ratio = () => dims(S).aspect * src.height / src.width;
@@ -326,6 +340,7 @@ const starters = {
   Pebbles: g => { let q = 7; const R = () => (q = q * 16807 % 2147483647) / 2147483647, done = []; for (let n = 0; n < 4000; n++) { const x = R() * N, y = R() * N, r = 22 + R() * 62, dd = (a, b) => Math.min(Math.abs(a - b), N - Math.abs(a - b)); if (done.some(o => Math.hypot(dd(o[0], x), dd(o[1], y)) < o[2] + r + 10)) continue; done.push([x, y, r]); const t = R() * 3, e = .75 + R() * .25; wrap(x, y, (X, Y) => { g.fillStyle = '#000'; g.beginPath(); g.ellipse(X, Y, r, r * e, t, 0, 7); g.fill(); }); } },
 };
 const start = k => { const [c, g] = makeCanvas(N, N); starters[k](g); name = k.toLowerCase(); return c; };
-for (const k in starters) { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.onclick = () => { S.lock = false; S.seam = 'none'; S.convert = 'bright'; if (S.around === 1 && S.rows === 1) { S.around = 3; S.rows = 2; } setImage(start(k)); }; $('starters').append(b); }
-S.lock = false; S.convert = 'bright'; S.around = Math.max(S.around, 1); setImage(start('Leaves'));
+const begin = k => { S.lock = true; S.seam = 'none'; S.convert = 'bright'; S.around = S.rows = 1; useTile(start(k)); };
+for (const k in starters) { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; b.onclick = () => begin(k); $('starters').append(b); }
+begin('Leaves');
 }
