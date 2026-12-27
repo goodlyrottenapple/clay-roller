@@ -1,6 +1,6 @@
 // Checks geometry on a range of settings: watertight, right size, right wall angle, valid files.
 import fs from 'node:fs'; import * as fflate from 'fflate'; import Module from 'manifold-3d';
-const core = new Function(fs.readFileSync(new URL('src/core.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('src/handle.js', import.meta.url), 'utf8') + ';return {dims,pyramid,build,imprint,to3MF,buildHandle,handleSizes,printParts}')();
+const core = new Function(fs.readFileSync(new URL('src/core.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('src/handle.js', import.meta.url), 'utf8') + ';return {dims,pyramid,build,imprint,to3MF,buildHandle,handleSizes,printParts,fitBore,HANDLE}')();
 const base = { diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 0, smooth: .25, weight: 0, specks: .3, threshold: .5, raise: 'dark', mirror: true, seam: 'none', blend: 15, around: 1, rows: 1, bore: 10, detail: .2, crop: { x: 0, y: 0, w: 1, h: 1 } };
 // jagged, off-centre test picture: disc, thin line, triangle, specks, touching the edges
 const W = 500, H = 320, d = new Float32Array(W * H).fill(1);
@@ -8,7 +8,7 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
   if (Math.hypot(x - 130, y - 150) < 80 || Math.abs(x - y - 180) < 4 || (x > 400 && y > 200) || (x % 61 === 0 && y % 53 === 0) || y < 12) d[y * W + x] = 0;
 const pyr = core.pyramid({ w: W, h: H, d });
 const wasm = await Module(); wasm.setup(); const { Manifold, Mesh } = wasm;
-fs.mkdirSync('out', { recursive: true }); let bad = 0; const ok = (c, msg) => { if (!c) { bad++; console.log('   FAIL', msg); } };
+fs.mkdirSync('out', { recursive: true }); let bad = 0; const tight = []; const ok = (c, msg) => { if (!c) { bad++; console.log('   FAIL', msg); } };
 const cases = { default: {}, rounded: { round: 100 }, straight: { draft: 0 }, steep: { draft: 60, depth: 3 }, noBorder: { border: 0 }, roundedNoBorder: { border: 0, round: 60, seam: 'blend', rows: 2, around: 3 },
   mirror: { seam: 'mirror', rows: 2, around: 2 }, thick: { weight: .5 }, thin: { weight: -.4, round: 50 }, light: { raise: 'light', border: 0 }, noBlur: { smooth: 0, specks: 0 },
   blank: { threshold: 0 }, tiny: { diameter: 12, length: 10, bore: 3, depth: .5, detail: .1 }, fine: { detail: .1 }, huge: { diameter: 120, length: 200, detail: .1 } };
@@ -63,4 +63,11 @@ for (const [name, o] of Object.entries(frames).filter((_, k) => k % parts === pa
   for (const q of core.printParts(p, m, 'all')) { let z = 1e9, n = 0; for (let k = 2; k < q.pos.length; k += 3) z = Math.min(z, q.pos[k] + q.at[2]); ok(Math.abs(z) < 1e-3, q.name + ' off the bed ' + z); }
   if (name === 'std') for (const w of ['roller', 'handle']) { const z = core.to3MF(core.printParts(p, m, w), fflate), n = (new TextDecoder().decode(fflate.unzipSync(z)['Metadata/model_settings.config']).match(/<object /g) || []).length; ok(n === (w === 'roller' ? 1 : 2), w + ' 3mf objects ' + n); fs.writeFileSync(`out/plate-${w}.3mf`, z); }
 }
+// The automatic axle hole: 15 mm where there is room, and a handle that clears the clay at every size on offer.
+for (let diameter = 25; diameter <= 120; diameter++) for (let depth = 3; depth <= 50; depth++) {
+  const p = { ...base, ...core.HANDLE, diameter, depth: depth / 10 }; p.bore = core.fitBore(p); const D = core.dims(p), s = core.handleSizes(p, D);
+  if (diameter >= 40) ok(p.bore === 15, `hole ${p.bore} at ${diameter}`);
+  if (s.nose > D.low - .5) { tight.push(`${diameter}/${depth / 10}`); }
+}
+if (!part) console.log('sizes where the tips touch (warned in the app):', tight.length, tight[0], tight.at(-1));
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

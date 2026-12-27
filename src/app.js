@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id);
 const KEY = 'clay-roller-1';
-const defaults = { convert: 'bright', showBW: true, diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, around: 3, rows: 2, bore: 15, detail: 0.2, lock: false, gripLength: 100, clear: 0.4 };
+const defaults = { convert: 'bright', showBW: true, diameter: 40, length: 80, border: 4, depth: 1.5, draft: 20, round: 25, smooth: 0.25, weight: 0, specks: 0.3, threshold: 0.5, raise: 'dark', mirror: true, seam: 'none', blend: 12, around: 3, rows: 2, lock: false };
 
 // [key, label, min, max, step, note, show-if]
 const groups = [
@@ -26,12 +26,7 @@ const groups = [
   ['Roller', [
     ['diameter', 'Overall diameter (mm)', 25, 120, 1, 'Measured over the raised pattern'],
     ['length', 'Length (mm)', 15, 250, 1, ''],
-    ['border', 'Plain border at each end (mm)', 0, 20, 0.5, ''],
-    ['detail', 'Mesh detail (mm)', 0.1, 0.4, 0.05, 'Smaller is finer, with bigger files']]],
-  ['Handle', [
-    ['bore', 'Axle hole (mm)', 8, 24, 0.5, 'The axle is sized to match'],
-    ['gripLength', 'Grip length (mm)', 50, 160, 5, ''],
-    ['clear', 'Fit clearance (mm per side)', 0.15, 0.8, 0.05, 'Raise if parts are tight on your printer']]],
+    ['border', 'Plain border at each end (mm)', 0, 20, 0.5, '']]],
 ];
 const all = groups.flatMap(g => g[1]), num = all.filter(c => typeof c[2] === 'number'), pick = all.filter(c => c[2] && typeof c[2] === 'object');
 
@@ -47,10 +42,6 @@ $('controls').innerHTML = groups.map(([title, cs]) => `<h2>${title}</h2>` + cs.m
   typeof a === 'number' ? `<label class="r" data-k="${k}"><span>${label}${note ? `<br><small>${note}</small>` : ''}</span><input type="range" id="${k}" min="${a}" max="${b}" step="${st}"><input type="number" id="${k}-n" min="${a}" max="${b}" step="${st}" aria-label="${label}"></label>`
   : a ? `<label class="s" data-k="${k}">${label}<select id="${k}">${Object.entries(a).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`
   : `<label class="c" data-k="${k}"><input type="checkbox" id="${k}">${label}</label>`).join('')).join('');
-
-$('print').textContent = 'Each 3MF opens on its own plate and carries print settings that go on top of your own printer and filament profile. ' +
-  Object.entries(PRINT).map(([k, s]) => `${k[0].toUpperCase() + k.slice(1)}: ${s.layer} mm layers, ${s.walls} walls, ${s.infill}% infill${s.brim ? `, ${s.brim} mm brim` : ''}.`).join(' ') +
-  ' Made for a 0.4 mm nozzle, no supports needed. Works in Bambu Studio, OrcaSlicer and PrusaSlicer.';
 
 function show() {
   for (const [k] of num) { $(k).value = S[k]; if (document.activeElement !== $(k + '-n')) $(k + '-n').value = S[k]; }
@@ -232,7 +223,7 @@ const make = async p => {
   }
   mesh.handle = handle;
   const s = handle.sizes;
-  if (s.nose > D.low - 0.5) mesh.warnings.push('The handle tips would touch the clay. Use a roller of at least ' + Math.ceil(2 * (s.nose + 0.5 + p.depth)) + ' mm, or a smaller hole.');
+  if (s.nose > D.low - 0.5) mesh.warnings.push('The handle tips would touch the clay. Use a roller of at least ' + Math.ceil(2 * (s.nose + 0.5 + p.depth)) + ' mm, or less relief depth.');
   if (p.bore / 2 > D.hole + 1e-6) mesh.warnings.push('The hole was reduced to leave a 1.2 mm wall.');
   last = k; return mesh;
 };
@@ -254,7 +245,7 @@ let queue = Promise.resolve(); onmessage = e => { queue = queue.then(() => handl
 const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
 { const w = Uint8Array.from(atob($('manifold-wasm').textContent), c => c.charCodeAt(0)); worker.postMessage({ type: 'wasm', wasm: w }, [w.buffer]); }
 let busy = false, dirty = false;
-const params = () => { const { showBW, convert, lock, ...p } = S; return { ...p, crop: { ...crop } }; };
+const params = () => { const { showBW, convert, lock, ...p } = S; return { ...p, ...HANDLE, detail: 0.2, bore: fitBore({ ...p, ...HANDLE }), crop: { ...crop } }; };
 function request() { if (!src) return; if (busy) { dirty = true; return; } busy = true; dirty = false; worker.postMessage({ type: 'build', p: params() }); }
 worker.onmessage = ({ data: m }) => {
   if (m.type === 'mesh') { busy = false; paint(m); if (dirty) request(); }

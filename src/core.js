@@ -184,7 +184,7 @@ function build(p, pyr) {
   }
   // Keep very large rollers inside a workable mesh size.
   let h = p.detail; const cells = D.turn * p.length / (h * h), MAX = 1.6e6;
-  if (cells > MAX) { h *= Math.sqrt(cells / MAX); warnings.push(`Mesh detail limited to ${h.toFixed(2)} mm at this size.`); }
+  if (cells > MAX) h *= Math.sqrt(cells / MAX);
   const nu = Math.max(48, 2 * Math.ceil(D.turn / h / 2)), nv = Math.max(4, Math.ceil(p.length / h));
   const hu = D.turn / nu, hv = p.length / nv, rows = nv + 1;
 

@@ -18,6 +18,16 @@ function handleSizes(p, D) {
   return { ra, rn, flat, k, bump, bumpZ, wall, rs, plate, floor, lip, arm, inner, W, reach, bar, cut, nose, end: reach + bar + p.gripLength };
 }
 
+const HANDLE = { gripLength: 100, clear: 0.4 };                // mm; clearance is per side
+/** Largest axle hole, up to 15 mm, that keeps the handle tips off the clay. */
+function fitBore(p) {
+  for (let bore = 15; bore > 8; bore -= 0.5) {
+    const q = { ...p, bore }, D = dims(q);
+    if (D.hole === bore / 2 && handleSizes(q, D).nose <= D.low - 0.5) return bore;
+  }
+  return 8;
+}
+
 /** Polygon with rounded corners from [x, y, radius] points, listed counter-clockwise. */
 function roundPoly(pts) {
   const out = [], n = pts.length;
